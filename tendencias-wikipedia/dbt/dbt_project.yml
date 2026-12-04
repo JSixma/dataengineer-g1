@@ -1,0 +1,25 @@
+name: wikipedia_trends
+version: '1.0.0'
+config-version: 2
+profile: wikipedia_trends
+
+model-paths: [models]
+seed-paths: [seeds]
+test-paths: [tests]
+macro-paths: [macros]
+clean-targets: [target, dbt_packages, logs]
+
+# Variables de negocio: se pueden cambiar sin tocar el SQL.
+vars:
+  visitas_minimas: 1000       # un pico necesita al menos estas visitas
+  factor_pico: 3              # y superar 3x el promedio de los 7 dias previos
+  dias_minimos_tendencia: 2   # una tendencia dura 2 dias o mas
+
+models:
+  wikipedia_trends:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+    bi:
+      +materialized: view

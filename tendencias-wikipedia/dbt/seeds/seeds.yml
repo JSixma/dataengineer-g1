@@ -1,0 +1,25 @@
+version: 2
+
+seeds:
+  - name: temas
+    description: "Reglas de negocio para asignar un tema a cada articulo."
+    columns:
+      - name: tema
+        description: "Categoria de negocio (deportes, politica, musica...)."
+        data_tests: [not_null]
+      - name: palabra_clave
+        description: "Texto que se busca dentro del titulo del articulo."
+        data_tests: [not_null]
+      - name: prioridad
+        description: "Menor numero gana cuando dos palabras clave coinciden."
+        data_tests: [not_null]
+
+  - name: espacios
+    description: "Namespaces de Wikipedia en espanol y su id oficial."
+    columns:
+      - name: prefijo
+        description: "Prefijo del titulo en minusculas (ej. 'anexo')."
+        data_tests: [not_null, unique]
+      - name: id_espacio
+        description: "Id del namespace de MediaWiki."
+        data_tests: [not_null]

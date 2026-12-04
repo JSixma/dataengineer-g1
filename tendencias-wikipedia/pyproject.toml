@@ -1,0 +1,30 @@
+[project]
+name = "tendencias-wikipedia"
+version = "1.0.0"
+description = "Tendencias Wikipedia: pipeline ELT con dbt, PostgreSQL y Airflow"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Joel Jam Paredes Gordillo" }]
+dependencies = [
+  "requests==2.34.2",
+  "tenacity==9.2.1",
+  "psycopg2-binary==2.9.10",
+  "dbt-core==1.9.1",
+  "dbt-postgres==1.9.1",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+]
+notebooks = [
+    "ipykernel==7.4.0",
+    "jupyterlab==4.6.7",
+    "pandas==3.1.2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

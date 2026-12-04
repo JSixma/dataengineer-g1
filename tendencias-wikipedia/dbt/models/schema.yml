@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: stg_pageviews
+    description: "Una fila por proyecto, articulo y dia, ya tipada y normalizada."
+    columns:
+      - name: proyecto
+        description: "Proyecto de Wikimedia (ej. es.wikipedia)."
+        data_tests: [not_null]
+      - name: fecha
+        description: "Dia de la medicion."
+        data_tests: [not_null]
+      - name: titulo_normalizado
+        description: "Titulo sin guiones bajos y con espacios colapsados."
+        data_tests: [not_null]
+      - name: visitas
+        description: "Visitas del dia segun la API."
+        data_tests: [not_null]
+      - name: posicion
+        description: "Ranking del articulo en el top diario."
+        data_tests: [not_null]
+
+  - name: stg_articulos
+    description: "Un registro por articulo con su tema y sus fechas observadas."
+    columns:
+      - name: proyecto
+        data_tests: [not_null]
+      - name: titulo_normalizado
+        data_tests: [not_null]
+      - name: tema
+        description: "Tema asignado por el seed temas.csv; 'otros' si no coincide."
+        data_tests: [not_null]
+
+  - name: stg_fechas
+    description: "Calendario completo del periodo observado."
+    columns:
+      - name: fecha
+        data_tests: [not_null, unique]
+
+  - name: dim_articulo
+    description: "Dimension de articulos. Clave: md5(proyecto | titulo_normalizado)."
+    columns:
+      - name: id_articulo
+        data_tests: [not_null, unique]
+      - name: titulo
+        data_tests: [not_null]
+      - name: tema
+        data_tests: [not_null]
+
+  - name: dim_fecha
+    description: "Dimension de fechas con atributos de calendario."
+    columns:
+      - name: id_fecha
+        data_tests: [not_null, unique]
+      - name: fecha
+        data_tests: [not_null, unique]
+      - name: inicio_semana
+        data_tests: [not_null]
+
+  - name: fact_visitas_diarias
+    description: "Hecho diario. Grano: proyecto + articulo + dia."
+    columns:
+      - name: id_articulo
+        description: "FK a dim_articulo."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_articulo')
+              field: id_articulo
+      - name: id_fecha
+        description: "FK a dim_fecha."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_fecha')
+              field: id_fecha
+      - name: visitas
+        data_tests: [not_null]
+      - name: en_top10
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  - name: mart_top10_semanal
+    description: "Top 10 de cada semana por visitas acumuladas."
+    columns:
+      - name: inicio_semana
+        data_tests: [not_null]
+      - name: posicion_semana
+        data_tests: [not_null]
+      - name: id_articulo
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_articulo')
+              field: id_articulo
+
+  - name: mart_temas_semanales
+    description: "Temas presentes en el top 10 de cada semana."
+    columns:
+      - name: inicio_semana
+        data_tests: [not_null]
+      - name: tema
+        data_tests: [not_null]
+
+  - name: mart_tendencias
+    description: "Episodios donde un articulo supero 3x su promedio de 7 dias."
+    columns:
+      - name: id_articulo
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_articulo')
+              field: id_articulo
+      - name: dias
+        data_tests: [not_null]
+      - name: visitas_pico
+        data_tests: [not_null]
+
+  - name: mart_picos_diarios
+    description: "Articulos que al menos duplicaron sus visitas respecto al dia anterior."
+    columns:
+      - name: id_articulo
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_articulo')
+              field: id_articulo
+      - name: fecha
+        data_tests: [not_null]
+      - name: ratio_diario
+        data_tests: [not_null]

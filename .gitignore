@@ -1,2 +1,4 @@
 .env
-data
+/data
+fundamentos_pandas/data/
+fundamentos_python/data/

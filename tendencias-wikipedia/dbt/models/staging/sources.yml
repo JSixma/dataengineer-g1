@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: wikimedia
+    description: "Capa Bronze: respuestas crudas de la API Pageviews de Wikimedia."
+    schema: raw
+    tables:
+      - name: pageviews_top
+        description: "Una fila por proyecto y dia con el JSON completo de la API."
+        loaded_at_field: extracted_at
+        freshness:
+          warn_after: { count: 2, period: day }

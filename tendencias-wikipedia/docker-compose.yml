@@ -1,0 +1,91 @@
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.10.5-python3.12
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW__CORE__FERNET_KEY:-}"
+    AIRFLOW__WEBSERVER__SECRET_KEY: "wikipedia-trends-local"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "10"
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
+    # dbt y dependencias de la ingesta dentro del contenedor de Airflow.
+    _PIP_ADDITIONAL_REQUIREMENTS: "dbt-postgres==1.9.1 psycopg2-binary==2.9.10 requests==2.34.2 tenacity==9.2.1"
+    # Variables que leen ingestion/ y dbt/profiles.yml
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: wikipedia
+    POSTGRES_USER: airflow
+    POSTGRES_PASSWORD: airflow
+    DBT_SCHEMA: analytics
+    DBT_THREADS: "4"
+    WIKIMEDIA_USER_AGENT: "${WIKIMEDIA_USER_AGENT:-tendencias-wikipedia/1.0 (treibal666@gmail.com)}"
+    WIKITRENDS_TIMEOUT_S: "30"
+    WIKITRENDS_MAX_ATTEMPTS: "4"
+    WIKITRENDS_MIN_ARTICLES_PER_DAY: "900"
+    PYTHONPATH: /opt/airflow
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./ingestion:/opt/airflow/ingestion
+    - ./dbt:/opt/airflow/dbt
+    - ./data:/opt/airflow/data
+    - airflow-logs:/opt/airflow/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: wikipedia-postgres
+    environment:
+      POSTGRES_DB: wikipedia
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d wikipedia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: wikipedia-airflow-init
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate
+        airflow users create \
+          --username admin --firstname Admin --lastname User \
+          --role Admin --email admin@ejemplo.com --password admin || true
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: wikipedia-airflow-webserver
+    command: webserver
+    ports:
+      - "${AIRFLOW_PORT:-8081}:8080"
+    restart: unless-stopped
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: wikipedia-airflow-scheduler
+    command: scheduler
+    restart: unless-stopped
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  airflow-logs:
